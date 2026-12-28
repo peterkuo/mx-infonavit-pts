@@ -54,3 +54,11 @@
 
 1. 由「GH 發布員」依 `R181` 單線建立 `mx-infonavit-pts` 遠端倉、推送 `main`、啟用 GitHub Pages、驗證線上可達性並投遞 `directory-queue`。
 2. 未來摘除 `Beta` 轉正式版前，依 `languages.md` 補齊 `locales.js` 全 18 語系 UI 與 `PERSONA-QA.md` 實測。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-28T01:16:55.501Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/mx-infonavit-pts（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/mx-infonavit-pts/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs mx-infonavit-pts --sync --queue` 投遞至 `webApps` 待合批收錄。
