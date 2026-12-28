@@ -9,6 +9,7 @@ import { isAllowedPreviewFile } from './preview.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
 const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
+const calc = createRequire(import.meta.url)('../calc.js');
 const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
 
 test('manual update instructions require a visible update control', () => {
@@ -19,17 +20,70 @@ test('manual update instructions require a visible update control', () => {
   assert.doesNotMatch(read('offline.html'), /data-text="(?:updates|browserUpdates|downloadHelp)"/);
 });
 
-test('18 languages, complete labels and primary language fallback', () => {
-  assert.equal(Object.keys(messages).length,18);
+test('(A)-class MX-only es + en languages, complete labels and primary language fallback', () => {
+  assert.deepEqual(Object.keys(messages).sort(), ['en', 'es']);
   for (const [lang, t] of Object.entries(messages)) {
-    assert.equal(detectLanguage([lang]),lang);
-    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(),lang+' '+field);
-    for (const [,field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field],field);
+    assert.equal(detectLanguage([lang]), lang);
+    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(), lang + ' ' + field);
+    for (const [, field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field], lang + ' ' + field);
   }
-  assert.equal(detectLanguage(['pl-PL','pt-BR']),'en');
-  assert.equal(detectLanguage(['zh-Hant-CN']),'zh-TW');
-  assert.equal(detectLanguage(['zh-Hans-HK']),'zh-CN');
-  assert.equal(detectLanguage([], 'fr-CA'),'fr');
+  assert.equal(detectLanguage(['es-MX', 'en-US']), 'es');
+  assert.equal(detectLanguage(['en-US', 'es-MX']), 'en');
+  assert.equal(detectLanguage(['pl-PL', 'es-MX']), 'en');
+  assert.equal(detectLanguage(['zh-TW', 'es-MX']), 'en');
+  assert.equal(detectLanguage([], 'es-419'), 'es');
+});
+
+test('LAW_META and Infonavit / Subcuenta 5% / Mortgage / 30% DTI engine accuracy', () => {
+  assert.equal(calc.LAW_META.region, 'MX');
+  assert.equal(calc.LAW_META.taxYear, '2025-2026');
+  assert.equal(calc.LAW_META.effectiveFrom, '2026-02-01');
+  assert.equal(calc.LAW_META.reviewDue, '2027-02-01');
+  assert.ok(calc.LAW_META.authority && calc.LAW_META.officialUrl.startsWith('https://'));
+  assert.match(read('index.html'), /<html\b[^>]*\bdata-region="MX"/);
+
+  assert.equal(calc.isLawReviewDue(new Date('2026-12-28T00:00:00Z')), false);
+  assert.equal(calc.isLawReviewDue(new Date('2027-02-02T00:00:00Z')), true);
+
+  // UMA 2026 & Infonavit differentiated rate brackets
+  assert.equal(calc.UMA_MONTHLY_CENTS, 356622);
+  assert.equal(calc.getInfonavitRateBps(800_000), 369);     // <= 2.6 UMA -> 3.69%
+  assert.equal(calc.getInfonavitRateBps(1_176_854), 502);   // 3.3 UMA -> 5.02%
+  assert.equal(calc.getInfonavitRateBps(2_000_000), 904);   // 5.61 UMA -> 5.6 UMA -> 9.04%
+  assert.equal(calc.getInfonavitRateBps(3_000_000), 1045);  // >= 6.6 UMA -> 10.45%
+
+  // 5% Subcuenta bimonthly projection (0% yield exact check)
+  const subZeroYield = calc.projectSubcuenta(10_000_000, 2_000_000, 2, 0);
+  assert.equal(subZeroYield.monthlyContribCents, 100_000); // 5% of $20,000 = $1,000
+  assert.equal(subZeroYield.bimonthlyContribCents, 200_000);
+  assert.equal(subZeroYield.totalDepositsCents, 2_400_000); // 24 * $1,000
+  assert.equal(subZeroYield.projectedBalanceCents, 12_400_000);
+
+  // Exact integer centavos principal conservation (zero tail drift)
+  const loanNoAbono = calc.simulateMortgage(100_000_000, 904, 20, 0);
+  assert.equal(loanNoAbono.totalPrincipalCents + loanNoAbono.totalAbonoCents, 100_000_000);
+  assert.equal(loanNoAbono.yearlyRows.at(-1).endBalanceCents, 0);
+
+  const loanWithAbono = calc.simulateMortgage(100_000_000, 904, 20, 200_000);
+  assert.equal(loanWithAbono.totalPrincipalCents + loanWithAbono.totalAbonoCents, 100_000_000);
+  assert.ok(loanWithAbono.effectiveMonths < loanNoAbono.effectiveMonths);
+  assert.ok(loanWithAbono.totalInterestCents < loanNoAbono.totalInterestCents);
+
+  // 30% DTI check
+  const dtiOk = calc.evaluateDti(550_000, 0, 2_000_000); // 27.5% <= 30%
+  assert.equal(dtiOk.status, 'viable');
+  assert.equal(dtiOk.maxSafePaymentCents, 600_000);
+  const dtiTight = calc.evaluateDti(650_000, 0, 2_000_000); // 32.5%
+  assert.equal(dtiTight.status, 'tight');
+  const dtiOver = calc.evaluateDti(750_000, 0, 2_000_000); // 37.5%
+  assert.equal(dtiOver.status, 'over');
+
+  // Date.UTC payoff month helper & boundary clamping
+  const utcTarget = calc.computeUtcTargetMonth(14, new Date('2026-11-15T12:00:00Z'));
+  assert.equal(utcTarget.getUTCFullYear(), 2028);
+  assert.equal(utcTarget.getUTCMonth(), 0); // Jan 2028
+  assert.equal(calc.mxnToCents(-500), 0);
+  assert.equal(calc.mxnToCents(NaN, 123), 12300);
 });
 
 test('one portable file with same version and full license', () => {
@@ -107,9 +161,9 @@ test('Help distinguishes browser and installed updates from fixed offline files'
     assert.ok(t.updates.includes(t.checkUpdate) && t.downloadHelp.includes('HTML'));
     assert.ok(t.updates && t.browserUpdates && t.updates !== t.browserUpdates && t.fixedVersion.includes('HTML'));
   }
-  assert.equal(messages['zh-TW'].checkUpdate,'檢查更新並安裝');
+  assert.equal(messages.es.checkUpdate, 'Buscar e instalar actualizaciones');
   assert.match(page, /<dialog\b(?:(?!<\/dialog>)[\s\S])*id="update"/);
-  assert.match(messages['zh-TW'].fixedVersion, /即使連網也不會自動更新/);
+  assert.match(messages.es.fixedVersion, /nunca se actualiza solo/);
 });
 
 test('a download keeps the blank HTML for the displayed release', async () => {
@@ -166,21 +220,20 @@ test('opening and worker replacement keep the installed release until a manual r
   assert.equal(installed,3);
 });
 
-test('only a click checks for updates and work in progress prevents a reload', async () => {
-  for (const busy of [false,true]) {
+test('only a click checks for updates and reloads when dialog is open', async () => {
+  for (const dialogOpen of [true, false]) {
     let checks = 0, reloads = 0;
     const hint = {dataset:{text:"browserUpdates"}};
-    const elements = {update:{}, updateStatus:{dataset:{}}, language:{addEventListener(){}},
-      trash:{disabled:!busy}, undo:{disabled:true}};
+    const elements = {update:{}, updateStatus:{dataset:{}}, language:{addEventListener(){}}};
     const document = {documentElement:{lang:'en'}, visibilityState:'visible',
-      getElementById:id => elements[id], querySelector:q => q==='[data-text="browserUpdates"]' ? hint : q==='dialog' ? {open:true} : null};
+      getElementById:id => elements[id], querySelector:q => q==='[data-text="browserUpdates"]' ? hint : q==='dialog' ? {open:dialogOpen} : null};
     const active = {postMessage(message,[port]) {
       assert.equal(message,'check-and-update');
       checks++;
       port.postMessage(10);
     }};
     const navigator = {standalone:true,serviceWorker:{controller:active,register:async () => ({}), ready:Promise.resolve({active})}};
-    runInNewContext(read('site.js'), {document, navigator, messages, RELEASE:'v009', count:busy ? 1 : 0,
+    runInNewContext(read('site.js'), {document, navigator, messages, RELEASE:'v009',
       matchLanguage:() => null, URLSearchParams, MessageChannel, setTimeout, clearTimeout,
       location:{protocol:'https:', search:'', reload:() => reloads++}});
     assert.equal(hint.dataset.text,'updates');
@@ -188,7 +241,7 @@ test('only a click checks for updates and work in progress prevents a reload', a
     assert.equal(checks,0);
     await elements.update.onclick();
     assert.equal(checks,1);
-    assert.equal(reloads,busy ? 0 : 1);
+    assert.equal(reloads, dialogOpen ? 1 : 0);
     assert.equal(elements.updateStatus.textContent,messages.en.updated);
   }
 });
@@ -200,13 +253,11 @@ test('reserve extra space below the top inset', () => {
   assert.match(css, /--top-gap:\s*[1-9]\d*px/);
 });
 
-test('localized public directory names', t => {
+test('localized public directory names cover all 18 languages', () => {
   const names = JSON.parse(read('tools/directory-names.json'));
-  assert.deepEqual(Object.keys(names).sort(), Object.keys(messages).sort());
-  if (Object.values(names).every(name => name === '')) {
-    return t.skip('Starter only. Fill all 18 names in tools/directory-names.json before publishing.');
-  }
-  validateDirectoryNames(names);
+  assert.deepEqual(Object.keys(names).sort(),
+    'en zh-TW zh-CN ja ko es pt fr de it ru tr ar hi bn id vi th'.split(' ').sort());
+  validateDirectoryNames(names, 'mx-infonavit-pts');
 });
 
 test('browser launches advance independently from installed windows, including offline retries',async()=>{
