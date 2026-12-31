@@ -1,0 +1,69 @@
+{
+  "version": "1.1.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "MX-INFONAVIT-SBC: Strict positive MXN monthly SBC parser (1.00..5000000.00, 2 decimal places / centavos, ungrouped, unsigned)",
+      "regional": true
+    },
+    "totalPointsField": {
+      "kind": "field",
+      "basis": "T1000 total points integer (0..1500, ungrouped)",
+      "regional": true
+    },
+    "continuousBimestresField": {
+      "kind": "field",
+      "basis": "Continuous IMSS/Infonavit bimestres integer (0..300, ungrouped)",
+      "regional": true
+    },
+    "ageField": {
+      "kind": "field",
+      "basis": "Applicant age integer (18..69, ungrouped)",
+      "regional": true
+    },
+    "genderField": {
+      "kind": "field",
+      "basis": "Applicant gender enum (M / F)",
+      "regional": true
+    },
+    "monthlySbcMxnField": {
+      "kind": "field",
+      "basis": "Monthly SBC in MXN (1.00..5000000.00, ungrouped, <=2dp)",
+      "regional": true
+    },
+    "points1080Cliff": {
+      "kind": "boundary",
+      "basis": "INFONAVIT 1,080-point statutory threshold: 1,079 ineligible (shortfall 1); >= 1,080 eligible",
+      "regional": true
+    },
+    "bimestres3Cliff": {
+      "kind": "boundary",
+      "basis": "INFONAVIT 3-bimestre continuity floor: 2 bimestres ineligible; >= 3 bimestres eligible",
+      "regional": true
+    },
+    "maleAge40TermCliff": {
+      "kind": "boundary",
+      "basis": "Male 70-year age+term cap vs 30-year max term: age <= 40 gets 30 yrs; age 41 drops to 29 yrs",
+      "regional": true
+    }
+  }
+}

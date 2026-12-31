@@ -1,22 +1,26 @@
 <!doctype html>
-<html lang="en" data-region="MX">
+<html lang="es-MX" data-region="MX">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
-  <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="Mexico Infonavit 5% Subcuenta de Vivienda projection, Infonavit vs bank mortgage comparison, and 30% DTI affordability check (UMA 2026). 100% offline.">
+  <meta name="theme-color" content="#15803d">
+  <meta name="description" content="Calcula sin conexión tu elegibilidad INFONAVIT 2026: umbral de 1,080 puntos T1000, mínimo 3 bimestres continuos, tope edad + plazo (70 hombres / 75 mujeres) y aportación patronal 5% a la Subcuenta de Vivienda (UMA 2026 MXN 117.31).">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="MX Infonavit &amp; Mortgage">
-  <meta property="og:description" content="Compare Infonavit vs bank mortgage payments, project your 5% Subcuenta de Vivienda, and check 30% DTI affordability offline.">
-  <title>MX Infonavit &amp; Mortgage</title>
+  <meta property="og:title" content="INFONAVIT 1,080 Puntos y Subcuenta 5% (MX 2026)">
+  <meta property="og:description" content="Calculadora offline INFONAVIT 2026: 1,080 puntos, 3 bimestres, tope 70H/75M y Subcuenta de Vivienda 5%.">
+  <title>INFONAVIT 1,080 Puntos y Subcuenta 5% (2026)</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://taione.goatcounter.com; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icons/app-192.png">
+  <link rel="icon" href="./icons/app-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="./icons/app-180.png">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-shell.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
   <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
@@ -25,387 +29,189 @@
   <!-- /web:head -->
 </head>
 <body>
-  <main>
+  <a class="skip-link" href="#main" data-text="skipToMain">Ir a la calculadora</a>
+  <main id="main">
     <header class="topbar">
       <div class="brand">
-        <strong id="appTitle" data-text="appTitle">MX Infonavit &amp; Mortgage</strong>
-        <span class="region-badge" data-text="regionBadge" dir="ltr">MX</span>
-        <span class="meta-ver" dir="ltr"><small id="version"></small> <small class="beta-tag">· Beta</small> <small class="byline">by TaiOne</small></span>
+        <div class="title-row">
+          <svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="5"></rect>
+            <path d="M6 18V10l6-4.5L18 10v8M10 18v-5h4v5" fill="none"></path>
+          </svg>
+          <strong data-text="appName">INFONAVIT 1,080 Pts y 5% (2026)</strong>
+        </div>
+        <span class="sub" data-text="appSub">1,080 pts · 3 bimestres · Edad+Plazo 70H/75M · Subcuenta 5%</span>
       </div>
-      <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      <div class="top-actions">
+        <label class="sr-only" for="langSelect" data-text="langLabel">Idioma</label>
+        <select id="langSelect" class="lang-select" aria-label="Idioma">
+          <option value="es-MX" selected>ES (MX)</option>
+          <option value="en">EN</option>
+          <option value="zh-TW">繁體中文</option>
+        </select>
+        <a id="offline" class="btn-ghost" href="./offline.html" download="mx-infonavit-pts-offline.html" data-text="offlineSave" data-title="offlineTitle">Versión offline</a>
+        <button id="aboutBtn" type="button" class="btn-ghost" data-text="about">Acerca de</button>
+      </div>
     </header>
 
-    <div id="lawReviewBanner" class="law-banner" role="status" hidden>
-      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-      <span data-text="lawReviewWarning"></span>
+    <div class="law-banner" role="note">
+      <span class="law-pill" data-text="lawBadge">INFONAVIT 2026 (T1000: ≥1,080 pts · ≥3 bimestres · Tope 70H/75M · 5% Subcuenta) · UMA 2026 $117.31/día</span>
     </div>
 
-    <div id="mobileLiveBar" class="mobile-live-bar tabular" aria-live="polite">
-      <span><small data-text="mobileLiveInfonavit">Infonavit</small> <strong id="liveInf" dir="ltr">$0</strong></span>
-      <span><small data-text="mobileLiveBank">Bank</small> <strong id="liveBank" dir="ltr">$0</strong></span>
-      <span id="liveDtiWrap" class="live-dti"><small data-text="mobileLiveDti">DTI</small> <strong id="liveDti" dir="ltr">0%</strong></span>
-    </div>
+    <div id="alertHost" class="alert-host" aria-live="polite"></div>
 
-    <div class="workspace">
-      <nav class="tabs" role="tablist" aria-label="Views">
-        <button id="tabInputs" type="button" role="tab" aria-selected="true" aria-controls="panelInputs" data-text="tabInputs">Simulator</button>
-        <button id="tabCompare" type="button" role="tab" aria-selected="false" aria-controls="panelCompare" data-text="tabCompare">Compare &amp; DTI</button>
-        <button id="tabSchedule" type="button" role="tab" aria-selected="false" aria-controls="panelSchedule" data-text="tabSchedule">5% &amp; Schedule</button>
-      </nav>
+    <section class="mobile-summary-strip" aria-label="Resumen INFONAVIT 2026">
+      <div class="ms-item"><span data-text="msEligible">Elegibilidad</span><strong id="msEligibleVal">Elegible</strong></div>
+      <div class="ms-item"><span data-text="msMaxTerm">Plazo máx.</span><strong id="msMaxTermVal">30 años</strong></div>
+      <div class="ms-item"><span data-text="msSubcuenta">Subcuenta 5%</span><strong id="msSubcuentaVal">$1,000/mes</strong></div>
+    </section>
 
-      <section id="panelInputs" class="panel left-col is-active" aria-labelledby="tabInputs">
-        <div class="card">
-          <div class="card-head">
-            <h1 class="card-title" data-text="secIncome">Income &amp; Subcuenta (5%)</h1>
-            <span id="umaBadge" class="pill-tag tabular" dir="ltr">5.61 UMA · 9.04%</span>
-          </div>
+    <div class="calc-grid">
+      <section class="panel inputs-panel" aria-labelledby="inputsHeading">
+        <div class="section-head">
+          <h1 id="inputsHeading" data-text="inputsHeading">Precalificación T1000 y SBC (2026)</h1>
+          <button id="resetBtn" type="button" class="btn-sm" data-text="resetBtn">Restablecer</button>
+        </div>
 
+        <div class="preset-row" role="group" aria-label="Escenarios rápidos">
+          <button type="button" class="chip" data-preset="eligibleStd" data-text="presetEligible">1,080 pts (Base)</button>
+          <button type="button" class="chip" data-preset="shortfallPts" data-text="presetShortfall">1,079 pts (-1)</button>
+          <button type="button" class="chip" data-preset="maleAge45" data-text="presetMale45">Hombre 45a (25a)</button>
+          <button type="button" class="chip" data-preset="femaleAge45" data-text="presetFemale45">Mujer 45a (30a)</button>
+        </div>
+
+        <div class="fields-grid">
           <div class="field">
-            <label for="salaryInput" class="label" data-text="salaryLabel">Monthly gross salary (IMSS SBC, MXN)</label>
-            <div class="input-box">
-              <span class="prefix" dir="ltr">$</span>
-              <input id="salaryInput" type="number" size="1" inputmode="numeric" min="0" max="500000" step="500" value="28000" dir="ltr">
-              <span class="suffix" dir="ltr">MXN</span>
-            </div>
-            <small id="salaryHint" class="field-hint tabular"></small>
-            <div class="preset-row" role="group" aria-label="Salary presets">
-              <button type="button" class="preset-btn" data-salary="12000" dir="ltr">$12k</button>
-              <button type="button" class="preset-btn" data-salary="18000" dir="ltr">$18k</button>
-              <button type="button" class="preset-btn" data-salary="25000" dir="ltr">$25k</button>
-              <button type="button" class="preset-btn" data-salary="40000" dir="ltr">$40k</button>
-            </div>
+            <label for="totalPoints" data-text="lblPoints">Puntos T1000 acumulados</label>
+            <input id="totalPoints" name="totalPoints" type="text" inputmode="numeric" autocomplete="off" value="1080">
+            <small class="hint" data-text="hintPoints">Entero de 0 a 1500 (sin comas). Se requieren al menos 1,080 puntos para precalificar.</small>
           </div>
-
-          <div class="grid-2">
-            <label class="field">
-              <span class="label" data-text="subcuentaLabel">Current Subcuenta de Vivienda (MXN)</span>
-              <div class="input-box">
-                <span class="prefix" dir="ltr">$</span>
-                <input id="subcuentaInput" type="number" size="1" inputmode="numeric" min="0" max="10000000" step="5000" value="140000" dir="ltr">
-              </div>
-            </label>
-            <label class="field">
-              <span class="label" data-text="horizonLabel">Save before buying</span>
-              <select id="horizonYears">
-                <option value="0" data-text="horizon0">Buy now (0 yrs)</option>
-                <option value="1" data-text="horizon1">1 year</option>
-                <option value="2" data-text="horizon2" selected>2 years</option>
-                <option value="3" data-text="horizon3">3 years</option>
-                <option value="5" data-text="horizon5">5 years</option>
-                <option value="10" data-text="horizon10">10 years</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2 class="card-title" data-text="secLoan">Property, Down Payment &amp; 30% DTI</h2>
-
           <div class="field">
-            <label for="propertyPriceInput" class="label" data-text="propertyPriceLabel">Property price (MXN)</label>
-            <div class="input-box">
-              <span class="prefix" dir="ltr">$</span>
-              <input id="propertyPriceInput" type="number" size="1" inputmode="numeric" min="0" max="50000000" step="50000" value="1200000" dir="ltr">
-              <span class="suffix" dir="ltr">MXN</span>
-            </div>
+            <label for="continuousBimestres" data-text="lblBimestres">Bimestres continuos IMSS</label>
+            <input id="continuousBimestres" name="continuousBimestres" type="text" inputmode="numeric" autocomplete="off" value="6">
+            <small class="hint" data-text="hintBimestres">Entero de 0 a 300. Piso mínimo legal: 3 bimestres continuos (6 meses).</small>
           </div>
-
-          <div class="grid-2">
-            <label class="field">
-              <span class="label" data-text="downPaymentLabel">Cash down payment (MXN)</span>
-              <div class="input-box">
-                <span class="prefix" dir="ltr">$</span>
-                <input id="downPaymentInput" type="number" size="1" inputmode="numeric" min="0" max="50000000" step="10000" value="120000" dir="ltr">
-              </div>
-            </label>
-            <label class="field">
-              <span class="label" data-text="existingDebtLabel">Other monthly debts (MXN)</span>
-              <div class="input-box">
-                <span class="prefix" dir="ltr">$</span>
-                <input id="existingDebtInput" type="number" size="1" inputmode="numeric" min="0" max="500000" step="500" value="0" dir="ltr">
-              </div>
-            </label>
+          <div class="field">
+            <label for="age" data-text="lblAge">Edad del solicitante (años)</label>
+            <input id="age" name="age" type="text" inputmode="numeric" autocomplete="off" value="35">
+            <small class="hint" data-text="hintAge">Entero de 18 a 69 años. Determina el plazo máximo según el tope edad + plazo.</small>
           </div>
-
-          <div class="grid-2">
-            <label class="field">
-              <span class="label" data-text="termLabel">Loan term</span>
-              <select id="termYears">
-                <option value="10">10</option>
-                <option value="15">15</option>
-                <option value="20" selected>20</option>
-                <option value="25">25</option>
-                <option value="30">30</option>
-              </select>
-            </label>
-            <label class="field">
-              <span class="label" data-text="bankRateLabel">Bank rate (% annual)</span>
-              <div class="input-box">
-                <input id="bankRateInput" type="number" size="1" inputmode="decimal" min="1" max="30" step="0.1" value="10.5" dir="ltr">
-                <span class="suffix" dir="ltr">%</span>
-              </div>
-            </label>
+          <div class="field field-wide">
+            <label for="gender" data-text="lblGender">Sexo (Regla Edad + Plazo)</label>
+            <select id="gender" name="gender">
+              <option value="M" data-text="genderM" selected>Hombre (tope 70 años)</option>
+              <option value="F" data-text="genderF">Mujer (tope 75 años)</option>
+            </select>
+            <small class="hint" data-text="hintGender">Hombres: edad + plazo ≤ 70 años. Mujer Infonavit: edad + plazo ≤ 75 años (máx. 30 años).</small>
           </div>
+          <div class="field field-wide">
+            <label for="monthlySbcMxn" data-text="lblSbc">Salario Base de Cotización mensual (MXN)</label>
+            <input id="monthlySbcMxn" name="monthlySbcMxn" type="text" inputmode="decimal" autocomplete="off" value="20000.00">
+            <small class="hint" data-text="hintSbc">SBC mensual registrado en IMSS (1.00–5000000.00 MXN, sin comas). El patrón aporta 5% a la Subcuenta de Vivienda.</small>
+          </div>
+        </div>
 
-          <details id="advancedOptions" class="adv-details">
-            <summary data-text="advancedTitle">Infonavit rules &amp; Subcuenta options</summary>
-            <div class="adv-body">
-              <label class="check-row">
-                <input id="apply5PctToggle" type="checkbox" checked>
-                <span data-text="apply5PctLabel">Apply ongoing 5% employer deposit to Infonavit principal</span>
-              </label>
-              <label class="check-row">
-                <input id="customRateToggle" type="checkbox">
-                <span data-text="customRateLabel">Override Infonavit rate manually (%)</span>
-              </label>
-              <div class="grid-3">
-                <label class="field" id="customRateWrap" hidden>
-                  <span class="label" data-text="infonavitRateOverrideLabel">Custom Infonavit rate (%)</span>
-                  <div class="input-box">
-                    <input id="infonavitRateInput" type="number" size="1" inputmode="decimal" min="1" max="20" step="0.05" value="9.04" dir="ltr">
-                    <span class="suffix" dir="ltr">%</span>
-                  </div>
-                </label>
-                <label class="field">
-                  <span class="label" data-text="subcuentaYieldLabel">Subcuenta annual yield (%)</span>
-                  <div class="input-box">
-                    <input id="subcuentaYieldInput" type="number" size="1" inputmode="decimal" min="0" max="15" step="0.5" value="5.0" dir="ltr">
-                    <span class="suffix" dir="ltr">%</span>
-                  </div>
-                </label>
-                <label class="field">
-                  <span class="label" data-text="bimestresLabel">Continuous IMSS bimestres</span>
-                  <div class="input-box">
-                    <input id="bimestresInput" type="number" size="1" inputmode="numeric" min="0" max="60" step="1" value="9" dir="ltr">
-                  </div>
-                </label>
-              </div>
-            </div>
-          </details>
-
-          <div class="action-row">
-            <button id="loadSampleBtn" type="button" class="btn-secondary" data-text="loadSample">Load sample</button>
-            <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+        <div class="storage-bar">
+          <label class="toggle-label">
+            <input id="saveToggle" type="checkbox">
+            <span data-text="saveToggle">Guardar en este navegador</span>
+          </label>
+          <div class="clear-controls">
+            <button id="clearSavedBtn" type="button" class="btn-sm" hidden data-text="clearSaved">Borrar datos</button>
+            <button id="confirmClearBtn" type="button" class="btn-sm btn-danger" hidden data-text="confirmClear">¿Confirmar borrado?</button>
+            <button id="cancelClearBtn" type="button" class="btn-sm" hidden data-text="cancelBtn">Cancelar</button>
           </div>
         </div>
       </section>
 
-      <section id="panelCompare" class="panel right-col" aria-labelledby="tabCompare">
-        <div class="card hero-card" aria-live="polite">
-          <div class="card-head">
-            <h2 class="card-title" data-text="heroTitle">30% DTI Affordability &amp; Monthly Payment</h2>
-            <span id="dtiBadge" class="status-badge is-viable" data-text="dtiViable">Viable · ≤ 30% DTI</span>
-          </div>
-
-          <div class="compare-pair">
-            <div class="metric-tile is-primary">
-              <div class="tile-top">
-                <span data-text="infonavitLabel">Infonavit Crédito</span>
-                <small id="infRateTag" class="rate-chip tabular" dir="ltr">9.04% fixed</small>
-              </div>
-              <div class="tile-val">
-                <output id="infMonthlyOut" class="tabular" dir="ltr">$0</output>
-                <small data-text="perMonth">/ mo</small>
-              </div>
-              <small id="infDtiText" class="tile-sub tabular"></small>
-            </div>
-            <div class="metric-tile">
-              <div class="tile-top">
-                <span data-text="bankLabel">Bank Mortgage</span>
-                <small id="bankRateTag" class="rate-chip tabular" dir="ltr">10.50% fixed</small>
-              </div>
-              <div class="tile-val">
-                <output id="bankMonthlyOut" class="tabular" dir="ltr">$0</output>
-                <small data-text="perMonth">/ mo</small>
-              </div>
-              <small id="bankDtiText" class="tile-sub tabular"></small>
-            </div>
-          </div>
-
-          <div class="dti-meter">
-            <div class="dti-meter-head">
-              <span data-text="dtiMeterLabel">Total Debt-to-Income vs 30% Safe Cap</span>
-              <span id="dtiCapMark" class="tabular"></span>
-            </div>
-            <div class="meter-track" aria-hidden="true">
-              <div id="dtiFill" class="meter-fill"></div>
-              <div class="meter-cap" title="30%"></div>
-            </div>
-          </div>
-
-          <p id="verdictText" class="verdict"></p>
-        </div>
-
-        <div class="card">
-          <h2 class="card-subtitle" data-text="subcuentaCardTitle">Subcuenta de Vivienda (5%) &amp; Precalificación</h2>
-          <div class="breakdown-grid">
-            <div class="bd-cell">
-              <span data-text="bdDeposit">5% Employer / mo</span>
-              <strong id="bdDepositVal" class="tabular" dir="ltr">$0</strong>
-            </div>
-            <div class="bd-cell">
-              <span id="bdSubLabel" data-text="bdProjectedSub">Subcuenta (2y)</span>
-              <strong id="bdSubVal" class="tabular accent-text" dir="ltr">$0</strong>
-            </div>
-            <div class="bd-cell">
-              <span data-text="bdPrincipal">Infonavit financed</span>
-              <strong id="bdPrincipalVal" class="tabular" dir="ltr">$0</strong>
-            </div>
-            <div class="bd-cell">
-              <span data-text="bdPts">Precalificación</span>
-              <strong id="bdPtsVal" class="tabular"></strong>
-            </div>
-          </div>
-
-          <h2 class="card-subtitle cmp-heading" data-text="compareTitle">Infonavit vs Bank Breakdown</h2>
-          <div class="table-wrap">
-            <table class="cmp-table">
-              <thead>
-                <tr>
-                  <th data-text="colMetric">Metric</th>
-                  <th class="num" data-text="colInfonavit">Infonavit</th>
-                  <th class="num" data-text="colBank">Bank</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td data-text="rowPrincipal">Financed principal</td>
-                  <td id="cmpInfPrincipal" class="num tabular" dir="ltr"></td>
-                  <td id="cmpBankPrincipal" class="num tabular" dir="ltr"></td>
-                </tr>
-                <tr>
-                  <td data-text="rowMonthly">Monthly payment</td>
-                  <td id="cmpInfMonthly" class="num tabular" dir="ltr"></td>
-                  <td id="cmpBankMonthly" class="num tabular" dir="ltr"></td>
-                </tr>
-                <tr>
-                  <td data-text="rowInterest">Total interest</td>
-                  <td id="cmpInfInterest" class="num tabular" dir="ltr"></td>
-                  <td id="cmpBankInterest" class="num tabular" dir="ltr"></td>
-                </tr>
-                <tr>
-                  <td data-text="rowTerm">Effective payoff</td>
-                  <td id="cmpInfTerm" class="num tabular" dir="ltr"></td>
-                  <td id="cmpBankTerm" class="num tabular" dir="ltr"></td>
-                </tr>
-                <tr>
-                  <td data-text="rowMaxProp">Max 30% DTI home</td>
-                  <td id="cmpInfMax" class="num tabular" dir="ltr"></td>
-                  <td id="cmpBankMax" class="num tabular" dir="ltr"></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p id="abonoNote" class="abono-note"></p>
+      <section class="panel results-panel" aria-labelledby="resultsHeading">
+        <div class="section-head">
+          <h2 id="resultsHeading" data-text="resultsHeading">Resultado de Elegibilidad y Subcuenta 5%</h2>
           <div class="action-row">
-            <button id="copySummaryBtn" type="button" class="btn-secondary">
-              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-              <span data-text="copySummary">Copy summary</span>
-            </button>
-            <button id="printBtn" type="button" class="btn-primary">
-              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-              <span data-text="printPdf">Print / A4</span>
-            </button>
+            <button id="copyBtn" type="button" class="btn-sm" data-text="copyBtn">Copiar</button>
+            <button id="csvBtn" type="button" class="btn-sm" data-text="csvBtn">Exportar CSV</button>
+            <button id="shareBtn" type="button" class="btn-sm" data-text="shareBtn">Compartir</button>
+            <button id="printBtn" type="button" class="btn-sm" data-text="printBtn">Imprimir A4</button>
           </div>
-          <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort"></p>
         </div>
-      </section>
 
-      <section id="panelSchedule" class="panel right-col" aria-labelledby="tabSchedule">
-        <div class="card">
-          <h2 class="card-title" data-text="scheduleTitle">5% Subcuenta &amp; Yearly Amortization</h2>
-          <div class="sch-summary">
-            <div class="bd-cell">
-              <span id="schDepLabel" data-text="schSubDeposit">5% Deposits</span>
-              <strong id="schDepVal" class="tabular" dir="ltr">$0</strong>
-            </div>
-            <div class="bd-cell">
-              <span data-text="schSubYield">Est. Yield</span>
-              <strong id="schYieldVal" class="tabular" dir="ltr">$0</strong>
-            </div>
-            <div class="bd-cell">
-              <span data-text="schSubFinal">Projected Subcuenta</span>
-              <strong id="schFinalVal" class="tabular accent-text" dir="ltr">$0</strong>
-            </div>
+        <div id="statusBanner" class="status-banner" role="status" aria-live="polite"></div>
+
+        <div class="kpi-grid">
+          <div class="kpi kpi-primary">
+            <span class="kpi-label" data-text="kpiEligible">Estatus T1000</span>
+            <strong id="kpiEligibleVal" class="kpi-value">Elegible</strong>
           </div>
-          <div class="table-wrap">
-            <table class="cmp-table schedule-table">
-              <thead>
-                <tr>
-                  <th data-text="colYear">Yr</th>
-                  <th class="num" data-text="colSubcuenta">Subcuenta 5%</th>
-                  <th class="num" data-text="colInfBal">Infonavit Bal.</th>
-                  <th class="num" data-text="colBankBal">Bank Bal.</th>
-                  <th class="num" data-text="colSaved">Interest Diff.</th>
-                </tr>
-              </thead>
-              <tbody id="scheduleBody"></tbody>
-            </table>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiShortfall">Puntos faltantes</span>
+            <strong id="kpiShortfallVal" class="kpi-value">0 pts</strong>
           </div>
-          <p id="scheduleEmpty" class="muted" data-text="scheduleEmpty" hidden></p>
-          <p class="disclaimer" data-text="disclaimerShort"></p>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiMaxTerm">Plazo máximo crédito</span>
+            <strong id="kpiMaxTermVal" class="kpi-value">30 años (360 m)</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiSubcuenta">Subcuenta 5% mensual</span>
+            <strong id="kpiSubcuentaVal" class="kpi-value">$1,000.00 MXN</strong>
+          </div>
+        </div>
+
+        <div class="breakdown-block">
+          <h3 data-text="breakdownHeading">Desglose Normativo INFONAVIT 2026</h3>
+          <dl class="kv-list">
+            <div><dt data-text="rowPointsCheck">Umbral de 1,080 puntos</dt><dd id="rowPointsCheckVal">—</dd></div>
+            <div><dt data-text="rowPointsShortfall">Déficit de puntos</dt><dd id="rowPointsShortfallVal">—</dd></div>
+            <div><dt data-text="rowBimestresCheck">Piso de 3 bimestres continuos</dt><dd id="rowBimestresCheckVal">—</dd></div>
+            <div><dt data-text="rowAgeCap">Tope legal Edad + Plazo</dt><dd id="rowAgeCapVal">—</dd></div>
+            <div><dt data-text="rowMaxTerm">Plazo máximo (mín. 30 años vs tope)</dt><dd id="rowMaxTermVal">—</dd></div>
+            <div><dt data-text="rowMonthlySub">Aportación patronal 5% (mensual)</dt><dd id="rowMonthlySubVal">—</dd></div>
+            <div><dt data-text="rowBimonthlySub">Aportación patronal (bimestral 10%)</dt><dd id="rowBimonthlySubVal">—</dd></div>
+            <div><dt data-text="rowAnnualSub">Aportación patronal anual (12 meses)</dt><dd id="rowAnnualSubVal">—</dd></div>
+            <div><dt data-text="rowSbcUma">SBC en UMAs 2026 ($3,566.22/mes)</dt><dd id="rowSbcUmaVal">—</dd></div>
+          </dl>
+        </div>
+
+        <p id="toastStatus" class="toast-status" role="status" aria-live="polite"></p>
+        <div id="manualCopyBox" class="manual-copy-box" hidden>
+          <div class="section-head">
+            <label for="manualCopyArea" data-text="manualCopyLabel">Portapapeles bloqueado — selecciona y copia el texto:</label>
+            <button id="closeManualCopyBtn" type="button" class="btn-sm" data-text="close">Cerrar</button>
+          </div>
+          <textarea id="manualCopyArea" readonly rows="4"></textarea>
         </div>
       </section>
     </div>
+
+    <section class="panel sources-panel" aria-labelledby="sourcesHeading">
+      <h2 id="sourcesHeading" data-text="sourcesHeading">Base Legal (2026) y Alcance</h2>
+      <p class="caveat" data-text="caveatText"></p>
+      <ul class="source-list">
+        <li><a href="https://portalmx.infonavit.org.mx/" target="_blank" rel="noopener noreferrer">INFONAVIT (Portal Oficial) — Precalificación 1,080 Puntos, Edad + Plazo (70H / 75M) y Subcuenta de Vivienda 5%</a></li>
+        <li><a href="https://infonavitfacil.mx/" target="_blank" rel="noopener noreferrer">INFONAVIT Fácil — Sistema T1000 y Bimestres de Cotización Continua</a></li>
+        <li><a href="https://www.inegi.org.mx/temas/uma/" target="_blank" rel="noopener noreferrer">INEGI — Unidad de Medida y Actualización (UMA 2026: $117.31 diario / $3,566.22 mensual)</a></li>
+      </ul>
+    </section>
   </main>
 
-  <dialog aria-labelledby="guide">
-    <form method="dialog">
-      <h2 id="guide" data-text="help">Help &amp; MX Rules</h2>
-      <button id="close" aria-label="Close">×</button>
-    </form>
-    <div class="lang-row">
-      <label for="language" data-text="language">Language</label>
-      <select id="language" aria-label="Language"></select>
+  <dialog id="aboutDialog" aria-labelledby="aboutTitle">
+    <div class="dialog-head">
+      <h2 id="aboutTitle" data-text="about">Acerca de</h2>
+      <button id="closeAboutBtn" type="button" class="btn-sm" data-text="close">Cerrar</button>
     </div>
-    <button id="share" type="button" data-text="share">Share</button>
-
-    <section class="help-section">
-      <h3 data-text="rulesHeading">Mexico 2025–2026 Infonavit &amp; UMA Basis</h3>
-      <p data-text="rulesNote1"></p>
-      <p data-text="rulesNote2"></p>
-    </section>
-
-    <section class="help-section">
-      <h3 data-text="regionHeading">Applicable Region &amp; Disclaimer</h3>
-      <p data-text="regionNotice"></p>
-    </section>
-
+    <p data-text="aboutBody"></p>
+    <p class="meta-line">Reglas: <code>mx-infonavit-pts-2026</code> · <span id="activeVersion">v002</span> · <a href="./LICENSE" dir="ltr">MIT License</a> · <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer">webApps</a></p>
     <!-- web:install -->
-    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
-    <p data-text="browserUpdates"></p>
-    <span id="updateStatus" role="status"></span>
-    <a id="offline" href="./offline.html" download="mx-infonavit-pts.html">
-      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
-    </a>
-    <p data-text="downloadHelp"></p>
-    <details id="versions">
-      <summary data-text="pastTitle">Version history</summary>
-      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
-      <p data-text="pastHint"></p>
-      <p id="versionNotice" role="status" hidden></p>
-      <ul id="pastVersions"></ul>
-      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
-    </details>
-    <h3>iPhone / iPad</h3>
-    <p data-text="installApple"></p>
-    <h3>Android</h3>
-    <p data-text="installAndroid"></p>
+    <div class="update-row">
+      <span data-text="browserUpdates">Actualizaciones automáticas en línea</span>
+      <button id="update" type="button" class="btn-sm" hidden data-text="checkUpdate">Buscar actualizaciones</button>
+      <span id="updateStatus" role="status" aria-live="polite"></span>
+    </div>
+    <div id="versions" hidden>
+      <p id="versionNotice"></p>
+      <div id="pastVersions"></div>
+      <button id="allVersions" type="button" class="btn-sm" hidden></button>
+    </div>
     <!-- /web:install -->
-
-    <footer>
-      <p data-text="author"></p>
-      <div class="footer-links">
-        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=mx-infonavit-pts&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
-        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
-      </div>
-    </footer>
   </dialog>
-
-  <div id="toast" popover="manual" role="status" aria-live="polite">
-    <span id="toastText"></span>
-    <button id="toastUndo" type="button" class="toast-undo" hidden data-text="undo">Undo</button>
-  </div>
 </body>
 </html>

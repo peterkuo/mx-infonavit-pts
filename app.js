@@ -1,656 +1,476 @@
 'use strict';
 
 (() => {
-  const STORAGE_KEY = 'mx-infonavit-pts:v1:state';
-  const LANG_KEY = 'mx-infonavit-pts:v1:lang';
-  const SHORT_MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const SHORT_MONTHS_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const calc = globalThis.mxInfonavitPtsCalc;
+  const shell = globalThis.calcKitShell;
+  const desc = globalThis.CalculatorDescriptor;
+  if (!calc || !shell || !desc) return;
 
-  const $ = id => document.getElementById(id);
+  const { STORAGE_KEYS, PRESETS } = calc;
+  const FIELD_IDS = (desc.inputs || []).map(f => f.id);
+  const DEFAULT_STATE = Object.freeze(
+    Object.fromEntries((desc.inputs || []).map(f => [f.id, String(f.default)]))
+  );
 
-  const els = {
-    version: $('version'),
-    activeVersion: $('activeVersion'),
-    help: $('help'),
-    dialog: document.querySelector('dialog[aria-labelledby="guide"]'),
-    language: $('language'),
-    share: $('share'),
-    lawReviewBanner: $('lawReviewBanner'),
-    liveInf: $('liveInf'),
-    liveBank: $('liveBank'),
-    liveDti: $('liveDti'),
-    liveDtiWrap: $('liveDtiWrap'),
-    tabInputs: $('tabInputs'),
-    tabCompare: $('tabCompare'),
-    tabSchedule: $('tabSchedule'),
-    panelInputs: $('panelInputs'),
-    panelCompare: $('panelCompare'),
-    panelSchedule: $('panelSchedule'),
-    umaBadge: $('umaBadge'),
-    salaryInput: $('salaryInput'),
-    salaryHint: $('salaryHint'),
-    subcuentaInput: $('subcuentaInput'),
-    horizonYears: $('horizonYears'),
-    propertyPriceInput: $('propertyPriceInput'),
-    downPaymentInput: $('downPaymentInput'),
-    existingDebtInput: $('existingDebtInput'),
-    termYears: $('termYears'),
-    bankRateInput: $('bankRateInput'),
-    apply5PctToggle: $('apply5PctToggle'),
-    customRateToggle: $('customRateToggle'),
-    customRateWrap: $('customRateWrap'),
-    infonavitRateInput: $('infonavitRateInput'),
-    subcuentaYieldInput: $('subcuentaYieldInput'),
-    bimestresInput: $('bimestresInput'),
-    loadSampleBtn: $('loadSampleBtn'),
-    resetBtn: $('resetBtn'),
-    dtiBadge: $('dtiBadge'),
-    infRateTag: $('infRateTag'),
-    bankRateTag: $('bankRateTag'),
-    infMonthlyOut: $('infMonthlyOut'),
-    bankMonthlyOut: $('bankMonthlyOut'),
-    infDtiText: $('infDtiText'),
-    bankDtiText: $('bankDtiText'),
-    dtiCapMark: $('dtiCapMark'),
-    dtiFill: $('dtiFill'),
-    verdictText: $('verdictText'),
-    bdDepositVal: $('bdDepositVal'),
-    bdSubLabel: $('bdSubLabel'),
-    bdSubVal: $('bdSubVal'),
-    bdPrincipalVal: $('bdPrincipalVal'),
-    bdPtsVal: $('bdPtsVal'),
-    cmpInfPrincipal: $('cmpInfPrincipal'),
-    cmpBankPrincipal: $('cmpBankPrincipal'),
-    cmpInfMonthly: $('cmpInfMonthly'),
-    cmpBankMonthly: $('cmpBankMonthly'),
-    cmpInfInterest: $('cmpInfInterest'),
-    cmpBankInterest: $('cmpBankInterest'),
-    cmpInfTerm: $('cmpInfTerm'),
-    cmpBankTerm: $('cmpBankTerm'),
-    cmpInfMax: $('cmpInfMax'),
-    cmpBankMax: $('cmpBankMax'),
-    abonoNote: $('abonoNote'),
-    copySummaryBtn: $('copySummaryBtn'),
-    printBtn: $('printBtn'),
-    schDepLabel: $('schDepLabel'),
-    schDepVal: $('schDepVal'),
-    schYieldVal: $('schYieldVal'),
-    schFinalVal: $('schFinalVal'),
-    scheduleBody: $('scheduleBody'),
-    scheduleEmpty: $('scheduleEmpty'),
-    toast: $('toast'),
-    toastText: $('toastText'),
-    toastUndo: $('toastUndo')
+  function createDefaultState() {
+    return { ...DEFAULT_STATE };
+  }
+
+  const stateSchema = {
+    isValidV2: raw => {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+      for (const k of FIELD_IDS) {
+        if (!Object.prototype.hasOwnProperty.call(raw, k)) return false;
+        if (typeof raw[k] !== 'string') return false;
+      }
+      return calc.compute(raw).ok === true;
+    },
+    runtimeToV2: rt => Object.fromEntries(FIELD_IDS.map(k => [k, String(rt[k] ?? '')])),
+    v2ToRuntime: v2 => Object.fromEntries(FIELD_IDS.map(k => [k, String(v2[k] ?? '')]))
   };
 
-  let state = { ...DEFAULT_CONFIG };
-  let currentLang = 'en';
-  let mobileTab = 'inputs';
-  let desktopRightTab = 'compare';
-  let lastResult = null;
-  let toastTimer = null;
+  const storage = shell.createStorageAdapter(STORAGE_KEYS, stateSchema);
+  let currentLang = 'es-MX';
+  let runtime = createDefaultState();
+  let drafts = {};
   let undoSnapshot = null;
+  let undoTimer = null;
+  let lastResult = null;
 
-  function loadStorage(key) {
-    try {
-      return localStorage.getItem(key);
-    } catch {
-      return null;
+  function getDict() {
+    const m = typeof messages !== 'undefined' ? messages : {};
+    return m[currentLang] || m['es-MX'] || m.en || {};
+  }
+
+  function formatMxnCentavos(centavos, shortWhole = false) {
+    const n = Number(centavos);
+    if (!Number.isFinite(n)) return '—';
+    const neg = n < 0;
+    const abs = Math.round(Math.abs(n));
+    const whole = Math.floor(abs / 100);
+    const rem = String(abs % 100).padStart(2, '0');
+    const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    if (shortWhole && rem === '00') {
+      return (neg ? '-$' : '$') + grouped;
     }
+    return (neg ? '-$' : '$') + grouped + '.' + rem;
   }
 
-  function saveStorage(key, value) {
-    try {
-      localStorage.setItem(key, value);
-    } catch {
-      /* Storage unavailable in private browsing or quota full. */
-    }
+  function formatInt(n) {
+    const v = Number(n);
+    if (!Number.isFinite(v)) return '—';
+    return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
 
-  function removeStorage(key) {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      /* Ignore storage cleanup failures. */
-    }
+  function formatUma(hundredths) {
+    const n = Number(hundredths);
+    if (!Number.isFinite(n)) return '—';
+    return (n / 100).toFixed(2) + ' UMA';
   }
 
-  function restoreState() {
-    const raw = loadStorage(STORAGE_KEY);
-    if (!raw) return;
-    try {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        state = { ...DEFAULT_CONFIG, ...parsed };
-      }
-    } catch {
-      state = { ...DEFAULT_CONFIG };
-    }
-  }
-
-  function persistState() {
-    saveStorage(STORAGE_KEY, JSON.stringify(state));
-  }
-
-  function dict() {
-    return messages[currentLang] || messages.en;
-  }
-
-  function fmt(key, vars = {}) {
-    let text = dict()[key] ?? messages.en[key] ?? '';
-    for (const [k, v] of Object.entries(vars)) {
-      text = text.replaceAll(`{${k}}`, String(v));
-    }
-    return text;
-  }
-
-  function formatMxn(cents) {
-    const whole = Math.round(cents / 100);
-    const loc = currentLang === 'es' ? 'es-MX' : 'en-US';
-    return '$' + whole.toLocaleString(loc);
-  }
-
-  function formatRate(bps) {
-    return (bps / 100).toFixed(2);
-  }
-
-  function formatTermMonths(totalMonths) {
-    if (totalMonths <= 0) return '—';
-    const yrs = Math.floor(totalMonths / 12);
-    const mos = totalMonths % 12;
-    return fmt('termMonthsFmt', { yrs, mos });
-  }
-
-  function formatUtcMonth(dateObj) {
-    const m = dateObj.getUTCMonth();
-    const y = dateObj.getUTCFullYear();
-    const names = currentLang === 'es' ? SHORT_MONTHS_ES : SHORT_MONTHS_EN;
-    return `${names[m]} ${y}`;
-  }
-
-  function initLanguageOptions() {
-    const sel = els.language;
-    sel.textContent = '';
-    const autoOpt = document.createElement('option');
-    autoOpt.value = 'auto';
-    autoOpt.textContent = dict().auto;
-    sel.appendChild(autoOpt);
-    for (const [code, entry] of Object.entries(messages)) {
-      const opt = document.createElement('option');
-      opt.value = code;
-      opt.textContent = entry.name;
-      sel.appendChild(opt);
-    }
-    const manual = loadStorage(LANG_KEY);
-    sel.value = manual && Object.hasOwn(messages, manual) ? manual : 'auto';
-  }
-
-  function resolveLang() {
-    const urlLang = new URLSearchParams(location.search).get('lang');
-    const urlMatch = matchLanguage(urlLang);
-    if (urlMatch) return urlMatch;
-    const manual = loadStorage(LANG_KEY);
-    if (manual && Object.hasOwn(messages, manual)) return manual;
-    return detectLanguage(navigator.languages, navigator.language);
-  }
-
-  function applyStaticTranslations() {
+  function setLang(lang, persist = true) {
+    currentLang = (lang === 'en' || lang === 'zh-TW') ? lang : 'es-MX';
     document.documentElement.lang = currentLang;
     document.documentElement.dir = 'ltr';
-    document.title = dict().appTitle;
-
-    for (const el of document.querySelectorAll('[data-text]')) {
-      const key = el.dataset.text;
-      if (Object.hasOwn(dict(), key)) {
-        el.textContent = dict()[key];
-      }
-    }
-
-    const autoOpt = els.language.querySelector('option[value="auto"]');
-    if (autoOpt) autoOpt.textContent = dict().auto;
-
-    for (const opt of els.termYears.options) {
-      opt.textContent = fmt('termOption', { years: opt.value });
-    }
-
-    els.help.setAttribute('aria-label', dict().help);
-    const closeBtn = els.dialog.querySelector('#close');
-    if (closeBtn) closeBtn.setAttribute('aria-label', dict().close);
-  }
-
-  function syncInputsFromState() {
-    els.salaryInput.value = state.salaryMxn;
-    els.subcuentaInput.value = state.subcuentaMxn;
-    els.horizonYears.value = String(state.horizonYears);
-    els.propertyPriceInput.value = state.propertyPriceMxn;
-    els.downPaymentInput.value = state.downPaymentMxn;
-    els.existingDebtInput.value = state.existingDebtMxn;
-    els.termYears.value = String(state.termYears);
-    els.bankRateInput.value = state.bankRatePct;
-    els.apply5PctToggle.checked = Boolean(state.applyOngoing5Pct);
-    els.customRateToggle.checked = Boolean(state.customInfonavitRate);
-    els.customRateWrap.hidden = !state.customInfonavitRate;
-    els.infonavitRateInput.value = state.infonavitRatePct;
-    els.subcuentaYieldInput.value = state.subcuentaYieldPct;
-    els.bimestresInput.value = state.bimestres;
-
-    for (const btn of document.querySelectorAll('.preset-btn[data-salary]')) {
-      const active = Number(btn.dataset.salary) === Number(state.salaryMxn);
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    }
-  }
-
-  function readStateFromInputs() {
-    state.salaryMxn = Math.max(0, Number(els.salaryInput.value) || 0);
-    state.subcuentaMxn = Math.max(0, Number(els.subcuentaInput.value) || 0);
-    state.horizonYears = Number(els.horizonYears.value) || 0;
-    state.propertyPriceMxn = Math.max(0, Number(els.propertyPriceInput.value) || 0);
-    state.downPaymentMxn = Math.max(0, Number(els.downPaymentInput.value) || 0);
-    state.existingDebtMxn = Math.max(0, Number(els.existingDebtInput.value) || 0);
-    state.termYears = Number(els.termYears.value) || 20;
-    state.bankRatePct = Math.max(1, Number(els.bankRateInput.value) || 10.5);
-    state.applyOngoing5Pct = els.apply5PctToggle.checked;
-    state.customInfonavitRate = els.customRateToggle.checked;
-    els.customRateWrap.hidden = !state.customInfonavitRate;
-    state.infonavitRatePct = Math.max(1, Number(els.infonavitRateInput.value) || 9.04);
-    state.subcuentaYieldPct = Math.max(0, Number(els.subcuentaYieldInput.value) || 0);
-    state.bimestres = Math.max(0, Math.round(Number(els.bimestresInput.value) || 0));
-
-    for (const btn of document.querySelectorAll('.preset-btn[data-salary]')) {
-      const active = Number(btn.dataset.salary) === Number(state.salaryMxn);
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    }
-  }
-
-  function renderSchedule(res) {
-    const tbody = els.scheduleBody;
-    tbody.textContent = '';
-
-    els.schDepLabel.textContent = fmt('schSubDeposit', { years: res.config.horizonYears });
-    els.schDepVal.textContent = formatMxn(res.subcuenta.totalDepositsCents);
-    els.schYieldVal.textContent = formatMxn(res.subcuenta.totalYieldCents);
-    els.schFinalVal.textContent = formatMxn(res.subcuenta.projectedBalanceCents);
-
-    const maxYears = Math.max(
-      res.subcuenta.yearlyRows.length,
-      res.infonavit.yearlyRows.length,
-      res.bank.yearlyRows.length
-    );
-
-    if (maxYears === 0) {
-      els.scheduleEmpty.hidden = false;
-      return;
-    }
-    els.scheduleEmpty.hidden = true;
-
-    let cumInfInt = 0;
-    let cumBankInt = 0;
-    const frag = document.createDocumentFragment();
-
-    for (let i = 0; i < maxYears; i++) {
-      const subRow = res.subcuenta.yearlyRows[i];
-      const infRow = res.infonavit.yearlyRows[i];
-      const bankRow = res.bank.yearlyRows[i];
-      if (infRow) cumInfInt += infRow.interestCents;
-      if (bankRow) cumBankInt += bankRow.interestCents;
-
-      const tr = document.createElement('tr');
-      const cells = [
-        String(i + 1),
-        subRow ? formatMxn(subRow.endBalanceCents) : '—',
-        infRow ? formatMxn(infRow.endBalanceCents) : '$0',
-        bankRow ? formatMxn(bankRow.endBalanceCents) : '$0',
-        formatMxn(cumBankInt - cumInfInt)
-      ];
-      cells.forEach((val, idx) => {
-        const td = document.createElement('td');
-        if (idx > 0) td.className = 'num tabular';
-        else td.className = 'tabular';
-        td.dir = 'ltr';
-        td.textContent = val;
-        tr.appendChild(td);
-      });
-      frag.appendChild(tr);
-    }
-
-    tbody.appendChild(frag);
-  }
-
-  function render() {
-    const res = evaluateScenario(state);
-    lastResult = res;
-
-    // Cross-year reviewDue check (R130): display subtle yellow banner while keeping calculator open
-    const pastReview = Boolean(LAW_META.reviewDue && res.reviewDueExceeded);
-    els.lawReviewBanner.hidden = !pastReview;
-
-    const umaTxt = res.umaRatio.toFixed(2);
-    const infRateTxt = formatRate(res.infonavit.rateBps);
-    const bankRateTxt = formatRate(res.bank.rateBps);
-
-    els.umaBadge.textContent = fmt('umaBadge', { uma: umaTxt, rate: infRateTxt });
-    els.salaryHint.textContent = fmt('salaryHint', {
-      monthly: formatMxn(res.subcuenta.monthlyContribCents),
-      bimonthly: formatMxn(res.subcuenta.bimonthlyContribCents)
+    const sel = document.getElementById('langSelect');
+    if (sel) sel.value = currentLang;
+    if (persist) storage.safeSet(STORAGE_KEYS.lang, currentLang);
+    const d = getDict();
+    if (d.title) document.title = d.title;
+    document.querySelectorAll('[data-text]').forEach(el => {
+      const k = el.dataset.text;
+      if (k && d[k]) el.textContent = d[k];
     });
-
-    // Mobile live bar
-    els.liveInf.textContent = formatMxn(res.infonavit.scheduledPaymentCents);
-    els.liveBank.textContent = formatMxn(res.bank.scheduledPaymentCents);
-    els.liveDti.textContent = `${res.infonavitDti.totalDtiPct.toFixed(1)}%`;
-    els.liveDtiWrap.className = `live-dti is-${res.infonavitDti.status}`;
-
-    // DTI Badge
-    const dtiStatus = res.infonavitDti.status;
-    const badgeKey = dtiStatus === 'viable' ? 'dtiViable' :
-      dtiStatus === 'tight' ? 'dtiTight' :
-      dtiStatus === 'over' ? 'dtiOver' : 'dtiNone';
-    els.dtiBadge.textContent = dict()[badgeKey];
-    els.dtiBadge.className = `status-badge is-${dtiStatus}`;
-
-    // Monthly comparison tiles
-    els.infRateTag.textContent = fmt('rateTag', { rate: infRateTxt });
-    els.bankRateTag.textContent = fmt('rateTag', { rate: bankRateTxt });
-    els.infMonthlyOut.textContent = formatMxn(res.infonavit.scheduledPaymentCents);
-    els.bankMonthlyOut.textContent = formatMxn(res.bank.scheduledPaymentCents);
-    els.infDtiText.textContent = fmt('dtiBreakdown', {
-      housing: res.infonavitDti.housingDtiPct.toFixed(1),
-      total: res.infonavitDti.totalDtiPct.toFixed(1)
+    document.querySelectorAll('[data-title]').forEach(el => {
+      const k = el.dataset.title;
+      if (k && d[k]) el.title = d[k];
     });
-    els.bankDtiText.textContent = fmt('dtiBreakdown', {
-      housing: res.bankDti.housingDtiPct.toFixed(1),
-      total: res.bankDti.totalDtiPct.toFixed(1)
-    });
-
-    // 30% DTI gauge (0..50% visual range so 30% marker is at 60%)
-    const clampedPct = Math.min(50, Math.max(0, res.infonavitDti.totalDtiPct));
-    els.dtiFill.style.width = `${(clampedPct / 50) * 100}%`;
-    els.dtiFill.className = `meter-fill is-${dtiStatus}`;
-    els.dtiCapMark.textContent = fmt('dtiCapMark', { amount: formatMxn(res.infonavitDti.maxSafePaymentCents) });
-
-    // Verdict copy
-    if (res.config.salaryCents <= 0 || res.config.propertyPriceCents <= 0) {
-      els.verdictText.textContent = dict().verdictZero;
-    } else if (res.monthlyDiffCents >= 0) {
-      els.verdictText.textContent = fmt('verdictSave', {
-        diff: formatMxn(res.monthlyDiffCents),
-        totalSaved: formatMxn(Math.max(0, res.totalInterestDiffCents)),
-        maxProp: formatMxn(res.maxSafePropertyInfonavitCents)
-      });
-    } else {
-      els.verdictText.textContent = fmt('verdictBankCheaper', {
-        diff: formatMxn(Math.abs(res.monthlyDiffCents)),
-        subcuenta: formatMxn(res.subcuenta.projectedBalanceCents),
-        maxProp: formatMxn(res.maxSafePropertyInfonavitCents)
-      });
-    }
-
-    // Subcuenta & Precalificación breakdown
-    els.bdDepositVal.textContent = formatMxn(res.subcuenta.monthlyContribCents);
-    els.bdSubLabel.textContent = fmt('bdProjectedSub', { years: res.config.horizonYears });
-    els.bdSubVal.textContent = formatMxn(res.subcuenta.projectedBalanceCents);
-    els.bdPrincipalVal.textContent = formatMxn(res.infonavit.principalCents);
-
-    if (res.readiness.t100Ready) {
-      els.bdPtsVal.textContent = fmt('ptsT100Ready', { bim: res.config.bimestres });
-    } else if (res.readiness.traditionalReady) {
-      els.bdPtsVal.textContent = fmt('ptsTradReady', { pts: res.readiness.approxTraditionalPts });
-    } else {
-      els.bdPtsVal.textContent = fmt('ptsBuilding', { pts: res.readiness.approxTraditionalPts });
-    }
-
-    // Comparison Table
-    els.cmpInfPrincipal.textContent = formatMxn(res.infonavit.principalCents);
-    els.cmpBankPrincipal.textContent = formatMxn(res.bank.principalCents);
-    els.cmpInfMonthly.textContent = formatMxn(res.infonavit.scheduledPaymentCents);
-    els.cmpBankMonthly.textContent = formatMxn(res.bank.scheduledPaymentCents);
-    els.cmpInfInterest.textContent = formatMxn(res.infonavit.totalInterestCents);
-    els.cmpBankInterest.textContent = formatMxn(res.bank.totalInterestCents);
-    els.cmpInfTerm.textContent = formatTermMonths(res.infonavit.effectiveMonths);
-    els.cmpBankTerm.textContent = formatTermMonths(res.bank.effectiveMonths);
-    els.cmpInfMax.textContent = formatMxn(res.maxSafePropertyInfonavitCents);
-    els.cmpBankMax.textContent = formatMxn(res.maxSafePropertyBankCents);
-
-    if (res.config.applyOngoing5Pct && res.abonoMonthsSaved > 0) {
-      els.abonoNote.hidden = false;
-      els.abonoNote.textContent = fmt('abonoNote', {
-        months: res.abonoMonthsSaved,
-        saved: formatMxn(res.abonoInterestSavedCents),
-        date: formatUtcMonth(res.payoffDateUtc)
-      });
-    } else {
-      els.abonoNote.hidden = true;
-    }
-
-    renderSchedule(res);
-  }
-
-  function applyTabLayout() {
-    const isDesktop = matchMedia('(min-width: 920px)').matches;
-    if (isDesktop) {
-      els.panelInputs.classList.add('is-active');
-      els.panelCompare.classList.toggle('is-active', desktopRightTab === 'compare');
-      els.panelSchedule.classList.toggle('is-active', desktopRightTab === 'schedule');
-      els.tabInputs.setAttribute('aria-selected', 'false');
-      els.tabCompare.setAttribute('aria-selected', desktopRightTab === 'compare' ? 'true' : 'false');
-      els.tabSchedule.setAttribute('aria-selected', desktopRightTab === 'schedule' ? 'true' : 'false');
-    } else {
-      els.panelInputs.classList.toggle('is-active', mobileTab === 'inputs');
-      els.panelCompare.classList.toggle('is-active', mobileTab === 'compare');
-      els.panelSchedule.classList.toggle('is-active', mobileTab === 'schedule');
-      els.tabInputs.setAttribute('aria-selected', mobileTab === 'inputs' ? 'true' : 'false');
-      els.tabCompare.setAttribute('aria-selected', mobileTab === 'compare' ? 'true' : 'false');
-      els.tabSchedule.setAttribute('aria-selected', mobileTab === 'schedule' ? 'true' : 'false');
-    }
-  }
-
-  function showToast(text, undoData = null) {
-    clearTimeout(toastTimer);
-    els.toastText.textContent = text;
-    undoSnapshot = undoData;
-    els.toastUndo.hidden = !undoData;
-
-    try {
-      if (els.toast.matches(':popover-open')) els.toast.hidePopover();
-      els.toast.showPopover();
-    } catch {
-      els.toast.classList.add('show');
-    }
-
-    toastTimer = setTimeout(() => {
-      try {
-        if (els.toast.matches(':popover-open')) els.toast.hidePopover();
-      } catch {
-        /* ignore */
-      }
-      els.toast.classList.remove('show');
-      undoSnapshot = null;
-    }, undoData ? 4500 : 2000);
-  }
-
-  async function copyText(text) {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      try {
-        await navigator.clipboard.writeText(text);
-        return true;
-      } catch {
-        /* Fallback to execCommand below */
-      }
-    }
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      ta.remove();
-      return ok;
-    } catch {
-      return false;
-    }
-  }
-
-  function wireEvents() {
-    const inputEls = [
-      els.salaryInput, els.subcuentaInput, els.horizonYears,
-      els.propertyPriceInput, els.downPaymentInput, els.existingDebtInput,
-      els.termYears, els.bankRateInput, els.apply5PctToggle,
-      els.customRateToggle, els.infonavitRateInput, els.subcuentaYieldInput,
-      els.bimestresInput
-    ];
-
-    for (const el of inputEls) {
-      el.addEventListener('input', () => {
-        readStateFromInputs();
-        persistState();
-        render();
-      });
-      el.addEventListener('change', () => {
-        readStateFromInputs();
-        persistState();
-        render();
-      });
-    }
-
-    for (const btn of document.querySelectorAll('.preset-btn[data-salary]')) {
-      btn.addEventListener('click', () => {
-        state.salaryMxn = Number(btn.dataset.salary) || DEFAULT_CONFIG.salaryMxn;
-        syncInputsFromState();
-        persistState();
-        render();
-      });
-    }
-
-    els.loadSampleBtn.addEventListener('click', () => {
-      const prev = { ...state };
-      state = { ...DEFAULT_CONFIG };
-      syncInputsFromState();
-      persistState();
-      render();
-      showToast(dict().sampleLoaded, prev);
-    });
-
-    els.resetBtn.addEventListener('click', () => {
-      const prev = { ...state };
-      state = {
-        ...DEFAULT_CONFIG,
-        salaryMxn: 0,
-        subcuentaMxn: 0,
-        propertyPriceMxn: 0,
-        downPaymentMxn: 0,
-        existingDebtMxn: 0
-      };
-      syncInputsFromState();
-      persistState();
-      render();
-      showToast(dict().resetDone, prev);
-    });
-
-    els.toastUndo.addEventListener('click', () => {
-      if (!undoSnapshot) return;
-      state = { ...undoSnapshot };
-      undoSnapshot = null;
-      syncInputsFromState();
-      persistState();
-      render();
-      try {
-        if (els.toast.matches(':popover-open')) els.toast.hidePopover();
-      } catch {
-        /* ignore */
-      }
-      els.toast.classList.remove('show');
-    });
-
-    els.tabInputs.addEventListener('click', () => {
-      mobileTab = 'inputs';
-      applyTabLayout();
-    });
-    els.tabCompare.addEventListener('click', () => {
-      mobileTab = 'compare';
-      desktopRightTab = 'compare';
-      applyTabLayout();
-    });
-    els.tabSchedule.addEventListener('click', () => {
-      mobileTab = 'schedule';
-      desktopRightTab = 'schedule';
-      applyTabLayout();
-    });
-    window.addEventListener('resize', applyTabLayout);
-
-    els.copySummaryBtn.addEventListener('click', async () => {
-      if (!lastResult) return;
-      const summary = fmt('summaryTemplate', {
-        salary: formatMxn(lastResult.config.salaryCents),
-        uma: lastResult.umaRatio.toFixed(2),
-        subcuenta: formatMxn(lastResult.subcuenta.projectedBalanceCents),
-        price: formatMxn(lastResult.config.propertyPriceCents),
-        down: formatMxn(lastResult.config.downPaymentCents),
-        infRate: formatRate(lastResult.infonavit.rateBps),
-        infPmt: formatMxn(lastResult.infonavit.scheduledPaymentCents),
-        dti: lastResult.infonavitDti.totalDtiPct.toFixed(1),
-        bankRate: formatRate(lastResult.bank.rateBps),
-        bankPmt: formatMxn(lastResult.bank.scheduledPaymentCents),
-        diff: formatMxn(Math.abs(lastResult.monthlyDiffCents))
-      });
-      const ok = await copyText(summary);
-      showToast(ok ? dict().copied : dict().copyFallback);
-    });
-
-    els.printBtn.addEventListener('click', () => {
-      window.print();
-    });
-
-    els.help.addEventListener('click', () => {
-      if (!els.dialog.open) els.dialog.showModal();
-    });
-
-    els.dialog.addEventListener('click', event => {
-      if (event.target === els.dialog) els.dialog.close();
-    });
-
-    els.language.addEventListener('change', () => {
-      const val = els.language.value;
-      if (val === 'auto') removeStorage(LANG_KEY);
-      else saveStorage(LANG_KEY, val);
-      currentLang = resolveLang();
-      applyStaticTranslations();
-      render();
-    });
-
-    els.share.addEventListener('click', async () => {
-      const shareUrl = location.origin === 'null' || location.protocol === 'file:'
-        ? 'https://peterkuo.github.io/mx-infonavit-pts/'
-        : location.href.split('#')[0];
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: dict().appTitle, url: shareUrl });
-          return;
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
-        }
-      }
-      const ok = await copyText(shareUrl);
-      showToast(ok ? dict().shareCopied : dict().shareFailed);
-    });
-  }
-
-  function init() {
-    if (typeof RELEASE !== 'undefined') {
-      if (els.version) els.version.textContent = RELEASE;
-      if (els.activeVersion) els.activeVersion.textContent = RELEASE;
-    }
-    restoreState();
-    currentLang = resolveLang();
-    initLanguageOptions();
-    applyStaticTranslations();
-    syncInputsFromState();
-    applyTabLayout();
-    wireEvents();
     render();
   }
 
-  init();
+  function armUndo(prevRuntime, prevDrafts) {
+    undoSnapshot = { runtime: { ...prevRuntime }, drafts: { ...prevDrafts } };
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => { undoSnapshot = null; renderAlerts(); }, 8000);
+  }
+
+  function syncInputsToDom() {
+    const st = storage.getState();
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const val = Object.prototype.hasOwnProperty.call(drafts, id) ? drafts[id] : runtime[id];
+      if (el.value !== String(val)) el.value = String(val);
+      el.setAttribute('aria-invalid', Object.prototype.hasOwnProperty.call(drafts, id) ? 'true' : 'false');
+    });
+
+    const toggle = document.getElementById('saveToggle');
+    if (toggle) toggle.checked = st.storageOptIn;
+    const hasSavedControls = st.storageOptIn || st.storageCorruptError || st.conflictPending || st.clearFailedError;
+    const clearBtn = document.getElementById('clearSavedBtn');
+    const confirmBtn = document.getElementById('confirmClearBtn');
+    const cancelBtn = document.getElementById('cancelClearBtn');
+    if (clearBtn) clearBtn.hidden = !hasSavedControls || st.pendingClearConfirm;
+    if (confirmBtn) confirmBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+    if (cancelBtn) cancelBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+  }
+
+  function renderAlerts() {
+    const host = document.getElementById('alertHost');
+    if (!host) return;
+    host.textContent = '';
+    const d = getDict();
+    const st = storage.getState();
+
+    if (undoSnapshot) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.undoNotice;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-sm';
+      btn.textContent = d.undoBtn;
+      btn.onclick = () => {
+        if (!undoSnapshot) return;
+        runtime = { ...undoSnapshot.runtime };
+        drafts = { ...undoSnapshot.drafts };
+        undoSnapshot = null;
+        clearTimeout(undoTimer);
+        if (storage.getState().storageOptIn && Object.keys(drafts).length === 0) {
+          storage.writeStateV2(runtime, false);
+        }
+        render();
+      };
+      box.append(p, btn);
+      host.appendChild(box);
+    }
+
+    if (st.clearFailedError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.clearFailedNotice;
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'btn-sm btn-danger';
+      retryBtn.textContent = d.retryClear;
+      retryBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+      box.append(p, retryBtn);
+      host.appendChild(box);
+    }
+
+    if (st.storageCorruptError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.corruptNotice;
+      if (!st.pendingRecoverConfirm) {
+        const startBtn = document.createElement('button');
+        startBtn.type = 'button';
+        startBtn.className = 'btn-sm';
+        startBtn.textContent = d.recoverDefaults;
+        startBtn.onclick = () => { storage.setPendingRecoverConfirm(true); renderAlerts(); };
+        box.append(p, startBtn);
+      } else {
+        const clearOnlyBtn = document.createElement('button');
+        clearOnlyBtn.type = 'button';
+        clearOnlyBtn.className = 'btn-sm btn-danger';
+        clearOnlyBtn.textContent = d.clearCorruptOnly;
+        clearOnlyBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+        const clearResetBtn = document.createElement('button');
+        clearResetBtn.type = 'button';
+        clearResetBtn.className = 'btn-sm btn-danger';
+        clearResetBtn.textContent = d.resetInputsToo;
+        clearResetBtn.onclick = () => {
+          armUndo(runtime, drafts);
+          if (storage.clearAllAppStorage()) {
+            runtime = createDefaultState();
+            drafts = {};
+          }
+          render();
+        };
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn-sm';
+        cancelBtn.textContent = d.cancelBtn;
+        cancelBtn.onclick = () => { storage.setPendingRecoverConfirm(false); renderAlerts(); };
+        box.append(p, clearOnlyBtn, clearResetBtn, cancelBtn);
+      }
+      host.appendChild(box);
+    }
+
+    if (st.conflictPending) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.conflictNotice;
+      const reloadBtn = document.createElement('button');
+      reloadBtn.type = 'button';
+      reloadBtn.className = 'btn-sm';
+      reloadBtn.textContent = d.reloadLatest;
+      reloadBtn.onclick = () => {
+        const loaded = storage.reloadLatestFromStorage();
+        if (loaded.ok) { runtime = loaded.runtime; drafts = {}; }
+        render();
+      };
+      const overwriteBtn = document.createElement('button');
+      overwriteBtn.type = 'button';
+      overwriteBtn.className = 'btn-sm';
+      overwriteBtn.textContent = d.overwriteSaved;
+      overwriteBtn.onclick = () => {
+        storage.clearConflict();
+        storage.writeStateV2(runtime, true, true);
+        render();
+      };
+      box.append(p, reloadBtn, overwriteBtn);
+      host.appendChild(box);
+    }
+  }
+
+  function render() {
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    if (mBox) mBox.hidden = true;
+    if (mArea) mArea.value = '';
+
+    syncInputsToDom();
+    renderAlerts();
+
+    const d = getDict();
+    const res = calc.evaluateRuntimeWithDrafts(runtime, drafts);
+    lastResult = res;
+
+    const statusEl = document.getElementById('statusBanner');
+    const actionBtns = ['copyBtn', 'csvBtn', 'printBtn'].map(id => document.getElementById(id));
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    const OUTPUT_IDS = [
+      'msEligibleVal', 'msMaxTermVal', 'msSubcuentaVal',
+      'kpiEligibleVal', 'kpiShortfallVal', 'kpiMaxTermVal', 'kpiSubcuentaVal',
+      'rowPointsCheckVal', 'rowPointsShortfallVal', 'rowBimestresCheckVal',
+      'rowAgeCapVal', 'rowMaxTermVal', 'rowMonthlySubVal',
+      'rowBimonthlySubVal', 'rowAnnualSubVal', 'rowSbcUmaVal'
+    ];
+
+    if (!res.ok) {
+      if (res.errorField) {
+        const badEl = document.getElementById(res.errorField);
+        if (badEl) badEl.setAttribute('aria-invalid', 'true');
+      }
+      if (statusEl) {
+        statusEl.className = 'status-banner status-danger';
+        statusEl.textContent = d.errInvalidInput + (res.errorField ? ' (' + res.errorField + ')' : '');
+      }
+      OUTPUT_IDS.forEach(id => setText(id, '—'));
+      actionBtns.forEach(b => { if (b) b.disabled = true; });
+      return;
+    }
+    actionBtns.forEach(b => { if (b) b.disabled = false; });
+
+    const eligibleTxt = res.eligible ? d.valEligible : d.valIneligible;
+    setText('msEligibleVal', eligibleTxt);
+    setText('msMaxTermVal', `${res.maxTermYears} ${d.valYears}`);
+    setText('msSubcuentaVal', `${formatMxnCentavos(res.monthlySubcuentaMxn, true)}${d.valPerMo}`);
+
+    setText('kpiEligibleVal', eligibleTxt);
+    setText('kpiShortfallVal', `${formatInt(res.pointsShortfall)} ${d.valPts}`);
+    setText('kpiMaxTermVal', `${res.maxTermYears} ${d.valYears} (${res.maxTermMonths} ${d.valMonthsShort})`);
+    setText('kpiSubcuentaVal', `${formatMxnCentavos(res.monthlySubcuentaMxn)} MXN`);
+
+    setText('rowPointsCheckVal', `${formatInt(runtime.totalPoints)} / 1,080 · ${res.meetsPoints ? d.valMet : d.valNotMet}`);
+    setText('rowPointsShortfallVal', `${formatInt(res.pointsShortfall)} ${d.valPts}`);
+    setText('rowBimestresCheckVal', `${formatInt(runtime.continuousBimestres)} / 3 ${d.valBimShort} · ${res.meetsBimestres ? d.valMet : d.valNotMet}`);
+    setText('rowAgeCapVal', runtime.gender === 'F' ? d.valAgeCapFemale : d.valAgeCapMale);
+    setText('rowMaxTermVal', `${res.maxTermYears} ${d.valYears} (${res.maxTermMonths} ${d.valMonthsShort})`);
+    setText('rowMonthlySubVal', `${formatMxnCentavos(res.monthlySubcuentaMxn)} MXN`);
+    setText('rowBimonthlySubVal', `${formatMxnCentavos(res.bimonthlySubcuentaMxn)} MXN`);
+    setText('rowAnnualSubVal', `${formatMxnCentavos(res.annualSubcuentaMxn)} MXN`);
+    setText('rowSbcUmaVal', `${formatUma(res.sbcUmaHundredths)} · ${res.exceeds25UmaCap ? d.valUmaOver : d.valUmaWithin}`);
+
+    let bannerCls = 'status-ok';
+    let bannerMsg = d.stEligibleOk;
+    if (!res.eligible) {
+      bannerCls = 'status-warn';
+      if (!res.meetsPoints && !res.meetsBimestres) bannerMsg = d.stIneligibleBoth;
+      else if (!res.meetsPoints) bannerMsg = d.stIneligiblePts;
+      else bannerMsg = d.stIneligibleBim;
+    }
+    if (res.exceeds25UmaCap) bannerMsg += d.stUmaCapSuffix;
+    if (statusEl) {
+      statusEl.className = 'status-banner ' + bannerCls;
+      statusEl.textContent = bannerMsg;
+    }
+  }
+
+  function showToast(text) {
+    const el = document.getElementById('toastStatus');
+    if (!el) return;
+    el.textContent = text;
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.textContent = ''; }, 3000);
+  }
+
+  function onFieldInput(id, raw) {
+    const trimmed = String(raw).trim();
+    const candidate = { ...runtime, ...drafts, [id]: trimmed };
+    const check = calc.compute(candidate);
+    if (check.ok) {
+      drafts = {};
+      runtime = candidate;
+      storage.setDirty(true);
+      if (storage.getState().storageOptIn) {
+        storage.writeStateV2(runtime, false);
+      }
+    } else {
+      drafts = { ...drafts, [id]: raw };
+    }
+    render();
+  }
+
+  function buildSummaryText() {
+    if (!lastResult || !lastResult.ok) return '';
+    const r = lastResult;
+    const d = getDict();
+    return [
+      d.title,
+      `${d.lblPoints}: ${runtime.totalPoints} | ${d.lblBimestres}: ${runtime.continuousBimestres} | ${d.lblAge}: ${runtime.age} (${runtime.gender})`,
+      `${d.kpiEligible}: ${r.eligible ? d.valEligible : d.valIneligible} (${d.kpiShortfall}: ${r.pointsShortfall}) | ${d.kpiMaxTerm}: ${r.maxTermYears} ${d.valYears} | ${d.kpiSubcuenta}: ${formatMxnCentavos(r.monthlySubcuentaMxn)} MXN`
+    ].join('\n');
+  }
+
+  function exportCsv() {
+    if (!lastResult || !lastResult.ok) return;
+    const r = lastResult;
+    const d = getDict();
+    const colItem = currentLang === 'zh-TW' ? '項目' : (currentLang === 'en' ? 'Metric' : 'Concepto');
+    const colVal = currentLang === 'zh-TW' ? '數值' : (currentLang === 'en' ? 'Value' : 'Valor');
+    const rows = [
+      [colItem, colVal],
+      ['Rule Set', calc.LAW_META.ruleSetId],
+      [d.lblPoints, runtime.totalPoints],
+      [d.lblBimestres, runtime.continuousBimestres],
+      [d.lblAge, runtime.age],
+      [d.lblGender, runtime.gender === 'F' ? d.genderF : d.genderM],
+      [d.lblSbc, runtime.monthlySbcMxn],
+      [d.kpiEligible, r.eligible ? d.valEligible : d.valIneligible],
+      [d.rowPointsShortfall, r.pointsShortfall],
+      [d.rowAgeCap, r.ageCap],
+      [d.kpiMaxTerm, `${r.maxTermYears} ${d.valYears} (${r.maxTermMonths} ${d.valMonthsShort})`],
+      [d.rowMonthlySub, formatMxnCentavos(r.monthlySubcuentaMxn)],
+      [d.rowBimonthlySub, formatMxnCentavos(r.bimonthlySubcuentaMxn)],
+      [d.rowAnnualSub, formatMxnCentavos(r.annualSubcuentaMxn)],
+      [d.rowSbcUma, formatUma(r.sbcUmaHundredths)]
+    ];
+    shell.exportCsvFile('mx-infonavit-pts-2026.csv', rows);
+    showToast(d.csvDone);
+  }
+
+  function boot() {
+    const relEl = document.getElementById('activeVersion');
+    if (relEl && typeof RELEASE === 'string') relEl.textContent = RELEASE;
+
+    const savedLang = storage.safeGet(STORAGE_KEYS.lang);
+    const initialLang = (savedLang.ok && (savedLang.value === 'es-MX' || savedLang.value === 'en' || savedLang.value === 'zh-TW'))
+      ? savedLang.value
+      : 'es-MX';
+
+    const booted = storage.bootFromStorage();
+    if (booted.restored && booted.runtime) runtime = booted.runtime;
+
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', e => onFieldInput(id, e.target.value));
+        el.addEventListener('change', e => onFieldInput(id, e.target.value));
+      }
+    });
+
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        if (!PRESETS[key]) return;
+        armUndo(runtime, drafts);
+        runtime = { ...createDefaultState(), ...PRESETS[key] };
+        drafts = {};
+        if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+        render();
+      });
+    });
+
+    document.getElementById('resetBtn')?.addEventListener('click', () => {
+      armUndo(runtime, drafts);
+      runtime = createDefaultState();
+      drafts = {};
+      if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+      render();
+    });
+
+    document.getElementById('langSelect')?.addEventListener('change', e => setLang(e.target.value, true));
+
+    document.getElementById('saveToggle')?.addEventListener('change', e => {
+      if (e.target.checked) {
+        if (storage.getState().storageCorruptError) { e.target.checked = false; render(); return; }
+        storage.setPendingClearConfirm(false);
+        storage.writeStateV2(runtime, true);
+      } else {
+        e.target.checked = true;
+        storage.setPendingClearConfirm(true);
+      }
+      render();
+    });
+
+    document.getElementById('clearSavedBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(true);
+      render();
+    });
+    document.getElementById('confirmClearBtn')?.addEventListener('click', () => {
+      storage.clearAllAppStorage();
+      render();
+    });
+    document.getElementById('cancelClearBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(false);
+      render();
+    });
+
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    document.getElementById('closeManualCopyBtn')?.addEventListener('click', () => {
+      if (mBox) mBox.hidden = true;
+      if (mArea) mArea.value = '';
+    });
+
+    document.getElementById('copyBtn')?.addEventListener('click', async () => {
+      const text = buildSummaryText();
+      if (!text) return;
+      const ok = await shell.copyTextWithFallback(text, mBox, mArea);
+      showToast(ok ? getDict().copied : getDict().copyFailed);
+    });
+
+    document.getElementById('csvBtn')?.addEventListener('click', exportCsv);
+
+    document.getElementById('shareBtn')?.addEventListener('click', async () => {
+      const url = shell.getCleanShareUrl('mx-infonavit-pts', location);
+      const ok = await shell.copyTextWithFallback(url, mBox, mArea);
+      showToast(ok ? getDict().shared : getDict().copyFailed);
+    });
+
+    document.getElementById('printBtn')?.addEventListener('click', () => window.print());
+
+    const dialog = document.getElementById('aboutDialog');
+    document.getElementById('aboutBtn')?.addEventListener('click', () => dialog?.showModal?.());
+    document.getElementById('closeAboutBtn')?.addEventListener('click', () => dialog?.close?.());
+
+    window.addEventListener('storage', e => {
+      if (storage.handleCrossTabStorageEvent(e)) render();
+    });
+
+    globalThis.webAppCanReload = () => {
+      const st = storage.getState();
+      return !st.dirtyUnsaved && !st.conflictPending && Object.keys(drafts).length === 0;
+    };
+    setLang(initialLang, false);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();

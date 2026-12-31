@@ -1,0 +1,255 @@
+{
+  "amount": {
+    "digits": 2,
+    "decimal": ".",
+    "group": ",",
+    "allowGrouping": false,
+    "allowSpaceGrouping": false,
+    "signed": false,
+    "empty": null,
+    "zero": null,
+    "grouped": [
+      "20,000.00",
+      null
+    ],
+    "min": "100",
+    "max": "500000000",
+    "extra": [
+      [
+        "20000",
+        2000000
+      ],
+      [
+        "20000.00",
+        2000000
+      ],
+      [
+        "3566.22",
+        356622
+      ],
+      [
+        "89155.50",
+        8915550
+      ],
+      [
+        "-1.00",
+        null
+      ],
+      [
+        "20000.123",
+        null
+      ]
+    ],
+    "basis": "MX-INFONAVIT-SBC: Strict positive MXN monthly SBC parser (1.00..5000000.00, 2 decimal places / centavos, ungrouped, unsigned)"
+  },
+  "fields": {
+    "totalPointsField": {
+      "field": "totalPoints",
+      "outputId": "pointsShortfall",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "1079",
+        1
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "1501",
+          null
+        ],
+        [
+          "1,080",
+          null
+        ],
+        [
+          "1080.5",
+          null
+        ]
+      ],
+      "basis": "T1000 total points integer (0..1500, ungrouped)"
+    },
+    "continuousBimestresField": {
+      "field": "continuousBimestres",
+      "outputId": "bimestresShortfall",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "2",
+        1
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "301",
+          null
+        ],
+        [
+          "6.5",
+          null
+        ]
+      ],
+      "basis": "Continuous IMSS/Infonavit bimestres integer (0..300, ungrouped)"
+    },
+    "ageField": {
+      "field": "age",
+      "outputId": "maxTermYears",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "45",
+        25
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "17",
+          null
+        ],
+        [
+          "70",
+          null
+        ],
+        [
+          "35.5",
+          null
+        ]
+      ],
+      "basis": "Applicant age integer (18..69, ungrouped)"
+    },
+    "genderField": {
+      "field": "gender",
+      "outputId": "ageCap",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "F",
+        75
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "X",
+          null
+        ],
+        [
+          "male",
+          null
+        ],
+        [
+          "female",
+          null
+        ]
+      ],
+      "basis": "Applicant gender enum (M / F)"
+    },
+    "monthlySbcMxnField": {
+      "field": "monthlySbcMxn",
+      "outputId": "monthlySubcuentaMxn",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "20000.00",
+        100000
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "0.00",
+          null
+        ],
+        [
+          "-100.00",
+          null
+        ],
+        [
+          "5000000.01",
+          null
+        ],
+        [
+          "20,000.00",
+          null
+        ],
+        [
+          "20000.123",
+          null
+        ]
+      ],
+      "basis": "Monthly SBC in MXN (1.00..5000000.00, ungrouped, <=2dp)"
+    }
+  },
+  "boundaries": {
+    "points1080Cliff": {
+      "field": "totalPoints",
+      "outputId": "eligible",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "1079",
+        false
+      ],
+      "at": [
+        "1080",
+        true
+      ],
+      "after": [
+        "1081",
+        true
+      ],
+      "basis": "INFONAVIT 1,080-point statutory threshold: 1,079 ineligible (shortfall 1); >= 1,080 eligible"
+    },
+    "bimestres3Cliff": {
+      "field": "continuousBimestres",
+      "outputId": "eligible",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "2",
+        false
+      ],
+      "at": [
+        "3",
+        true
+      ],
+      "after": [
+        "4",
+        true
+      ],
+      "basis": "INFONAVIT 3-bimestre continuity floor: 2 bimestres ineligible; >= 3 bimestres eligible"
+    },
+    "maleAge40TermCliff": {
+      "field": "age",
+      "outputId": "maxTermYears",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "39",
+        30
+      ],
+      "at": [
+        "40",
+        30
+      ],
+      "after": [
+        "41",
+        29
+      ],
+      "basis": "Male 70-year age+term cap vs 30-year max term: age <= 40 gets 30 yrs; age 41 drops to 29 yrs"
+    }
+  }
+}

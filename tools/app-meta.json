@@ -1,0 +1,68 @@
+{
+  "slug": "mx-infonavit-pts",
+  "region": "MX",
+  "modelFamily": "M11",
+  "defaultLang": "es-MX",
+  "themeColor": "#15803d",
+  "bgColor": "#f7f7f4",
+  "displayNameEn": "MX Infonavit 1,080 Points & 5% Subcuenta (2026)",
+  "displayNameZh": "墨西哥 Infonavit 1,080 積分與 5% 住房公積金（2026）",
+  "shortName": "Infonavit 1080 Pts MX",
+  "descriptionEn": "Calculate 2026 Mexico INFONAVIT T1000 eligibility offline: 1,080-point threshold, points shortfall, 3-bimestre continuity floor, age + term cap (70 men / 75 women), and 5% Subcuenta de Vivienda employer contribution (UMA 2026 MXN 117.31).",
+  "langs": ["es-MX", "en", "zh-TW"],
+  "presets": {
+    "eligibleStd": {
+      "totalPoints": "1080",
+      "continuousBimestres": "6",
+      "age": "35",
+      "gender": "M",
+      "monthlySbcMxn": "20000.00"
+    },
+    "shortfallPts": {
+      "totalPoints": "1079",
+      "continuousBimestres": "6",
+      "age": "35",
+      "gender": "M",
+      "monthlySbcMxn": "20000.00"
+    },
+    "maleAge45": {
+      "totalPoints": "1120",
+      "continuousBimestres": "12",
+      "age": "45",
+      "gender": "M",
+      "monthlySbcMxn": "28000.00"
+    },
+    "femaleAge45": {
+      "totalPoints": "1120",
+      "continuousBimestres": "12",
+      "age": "45",
+      "gender": "F",
+      "monthlySbcMxn": "28000.00"
+    }
+  },
+  "directoryNames": {
+    "en": "MX Infonavit & Mortgage",
+    "zh-TW": "墨西哥 Infonavit 公積金與房貸",
+    "zh-CN": "墨西哥 Infonavit 公积金与房贷",
+    "ja": "メキシコ Infonavit・住宅ローン",
+    "ko": "멕시코 Infonavit 주택기금·모기지",
+    "es": "Infonavit e Hipoteca MX",
+    "pt": "Infonavit e Hipoteca (MX)",
+    "fr": "Infonavit et Prêt Immo (MX)",
+    "de": "Infonavit & Hypothek (MX)",
+    "it": "Infonavit e Mutuo (MX)",
+    "ru": "Infonavit и ипотека (MX)",
+    "tr": "Meksika Infonavit ve Konut Kredisi",
+    "ar": "حاسبة إنفونافيت والرهن العقاري (المكسيك)",
+    "hi": "मेक्सिको Infonavit और होम लोन",
+    "bn": "মেক্সিকো Infonavit ও গৃহঋণ",
+    "id": "Infonavit & KPR Meksiko",
+    "vi": "Quỹ nhà ở Infonavit & Vay mua nhà MX",
+    "th": "กองทุน Infonavit และสินเชื่อบ้านเม็กซิโก"
+  },
+  "lawScopeZh": "墨西哥 INFONAVIT 2026 T1000 預審資格（1,080 分門檻與積分差額、連續 3 個雙月門檻、年齡＋年期上限男 70／女 75 歲、最長 30 年）與 5% 住房公積金（Subcuenta de Vivienda，2026 UMA MXN 117.31）之桌機雙欄、手機觸控與 A4 列印",
+  "taskSummaryZh": "墨西哥 Infonavit 1,080 積分資格、男女 70/75 歲年期上限與 5% 住房公積金 2026 即時試算、情境預設、CSV 匯出與 A4 列印",
+  "phoneMinimumZh": "觸控目標 ≥ 44px，首屏即見 3 項核心 KPI 指標（預審資格、最長貸款年期、每月 5% 公積金）與完整明細",
+  "phoneReasonZh": "行動裝置快速查詢 Infonavit 1,080 分差額、男女年齡年期上限與 5% 公積金提撥",
+  "desktopReasonZh": "桌面瀏覽器核對 2026 INFONAVIT 法定門檻、UMA 參考倍數與 A4 列印存檔"
+}

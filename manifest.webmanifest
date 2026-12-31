@@ -1,22 +1,29 @@
 {
-  "name": "MX Infonavit & Mortgage",
-  "short_name": "MX Infonavit",
-  "lang": "en",
-  "start_url": "./",
+  "name": "MX Infonavit 1,080 Points & 5% Subcuenta (2026)",
+  "short_name": "Infonavit 1080 Pts MX",
+  "description": "Calculate 2026 Mexico INFONAVIT T1000 eligibility offline: 1,080-point threshold, points shortfall, 3-bimestre continuity floor, age + term cap (70 men / 75 women), and 5% Subcuenta de Vivienda employer contribution (UMA 2026 MXN 117.31).",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f3ec",
-  "theme_color": "#f5f3ec",
+  "background_color": "#f7f7f4",
+  "theme_color": "#15803d",
   "icons": [
+    {
+      "src": "./icons/app-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
     {
       "src": "./icons/app-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "./icons/app-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

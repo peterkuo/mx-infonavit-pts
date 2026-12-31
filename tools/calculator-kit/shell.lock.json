@@ -1,0 +1,14 @@
+{
+  "shellVersion": "1.1.0-shell",
+  "slug": "mx-infonavit-pts",
+  "defaultLang": "es-MX",
+  "accent": "#15803d",
+  "accentSoft": "#f0fdf4",
+  "hashes": {
+    "calc-shell.js": "b0179bcbbbf1a5904df55312889423a5b1330aedc36fe9255d317654d29b877f",
+    "sw.js": "b06ce27cb9754770b1f17c791c25a1c2ac2bd94afe7f1985626cf38ba629e6e2",
+    "site.js": "0864e6bf64e4cb9e15ba31611e1469732c2f32d28bb0b8fc84f1c636de9ab6b7",
+    "download.js": "38d28d6e223f9bd3caa818785b70dd387f724e47d80d316b13705477a36d7912",
+    "style.css": "6dc47ba2900f919a922f54e076063c4ced81728705e352092bdb1be36ae33448"
+  }
+}
